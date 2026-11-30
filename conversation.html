@@ -21,6 +21,23 @@
   .etiquette { font-size: 12px; color: var(--gris); margin: 14px 4px -4px; }
   .note { font-size: 13px; color: var(--gris); text-align: center; margin-top: 26px; }
   .erreur { background: #fff; border: 1px solid var(--bord); border-radius: 12px; padding: 16px; }
+  .r ol { margin: 8px 0 0; padding-left: 22px; } .r li { margin: 6px 0; }
+  .r li a { display: inline; margin: 0; font-size: 13px; }
+  .r a.carte { display: inline-flex; align-items: center; gap: 6px; background: #F3ECEC; border-radius: 999px;
+    padding: 6px 12px; text-decoration: none; word-break: normal; }
+  .avis { margin-top: 26px; background: #fff; border: 2px solid var(--grenat); border-radius: 16px; padding: 18px; text-align: center; }
+  .avis h2 { margin: 0 0 6px; font-size: 18px; color: var(--grenat); }
+  .avis p { margin: 0 0 14px; color: var(--gris); font-size: 14px; }
+  .etoiles { display: flex; justify-content: center; gap: 6px; margin: 4px 0 12px; }
+  .etoiles button { background: none; border: 0; font-size: 38px; line-height: 1; color: #D9D2CF; cursor: pointer; padding: 2px; }
+  .etoiles button.on { color: #F2B705; }
+  .avis textarea { width: 100%; min-height: 90px; font: inherit; font-size: 16px; padding: 10px; border-radius: 12px;
+    border: 1px solid var(--bord); resize: vertical; margin-bottom: 12px; }
+  .avis button.envoyer { background: var(--grenat); color: #fff; border: 0; font: inherit; font-weight: 700; padding: 12px 22px; border-radius: 12px; }
+  .avis button.envoyer:disabled { opacity: .45; }
+  .avis .merci { color: var(--grenat); font-weight: 700; }
+  .avis a { display: inline-block; background: var(--grenat); color: #fff; text-decoration: none; font-weight: 700;
+    padding: 12px 22px; border-radius: 12px; }
 </style>
 </head>
 <body>
@@ -29,7 +46,14 @@
   <p id="sousTitre">Assistant d'accueil de l'Université d'Ottawa</p>
 </header>
 <main id="fil"></main>
+<script src="conseils.js"></script>
 <script>
+/* Lien du formulaire d'évaluation (Google Forms ou Microsoft Forms). Vide = bouton caché. */
+const FORMULAIRE_URL = "";
+/* Avis directement dans la page : les réponses vont dans le Google Forms de l'équipe (onglet « Réponses »). */
+const AVIS_FORM = "1FAIpQLSdMih8IM9Lm7OdHXRVIWbIEzbWpMVOpN7vjPAhQkONkEZPeuQ";              // identifiant public du formulaire (…/forms/d/e/<ID>/viewform)
+const AVIS_ENTREE_NOTE = "entry.1093099147";       // ex. "entry.123456"
+const AVIS_ENTREE_TEXTE = "entry.1437967645";      // ex. "entry.654321"
 /*
   Lecteur de conversation de la borne HoloPro (équipe FA52, GNG1503).
   La conversation est contenue dans l'adresse elle-même, après le « # ».
@@ -39,11 +63,15 @@
 const TEXTES = {
   fr: { titre: "Votre conversation", sous: "Assistant d'accueil de l'Université d'Ottawa",
         vous: "Vous", assistant: "Assistant", source: "Source officielle",
+        carte: "Voir sur la carte", conseilsQ: "Mes 10 conseils pour bien démarrer", conseilsTitre: "Vos 10 conseils pour bien démarrer :",
+        avisTitre: "Votre avis compte !", avisTexte: "Une minute pour évaluer la borne et proposer des améliorations.", avisBouton: "Évaluer la borne",
         note: "Cette conversation n'est enregistrée nulle part : elle est contenue uniquement dans le lien que vous avez scanné.",
         vide: "Aucune conversation trouvée. Scannez le code QR affiché sur la borne.",
         vieux: "Votre navigateur est trop ancien pour afficher cette conversation." },
   en: { titre: "Your conversation", sous: "University of Ottawa welcome assistant",
         vous: "You", assistant: "Assistant", source: "Official source",
+        carte: "View on map", conseilsQ: "My 10 tips to get started", conseilsTitre: "Your 10 tips to get started:",
+        avisTitre: "Your opinion matters!", avisTexte: "Take one minute to rate the kiosk and suggest improvements.", avisBouton: "Rate the kiosk",
         note: "This conversation is not stored anywhere: it is contained only in the link you scanned.",
         vide: "No conversation found. Scan the QR code shown on the kiosk.",
         vieux: "Your browser is too old to display this conversation." },
@@ -80,7 +108,26 @@ function afficher(conv) {
   document.getElementById("titre").textContent = t.titre;
   document.getElementById("sousTitre").textContent = t.sous;
   const fil = document.getElementById("fil");
-  for (const [question, reponse, liens] of conv.m) {
+  const langue = conv.l === "en" ? "en" : "fr";
+  for (const [question, reponse, liens, carte] of conv.m) {
+    if (question === "#C") {  // conseils « Nouvel étudiant » : seulement leurs numéros sont dans le lien
+      fil.appendChild(bulle("q", t.conseilsQ));
+      const r = bulle("r", t.conseilsTitre);
+      const ol = document.createElement("ol");
+      for (const i of (Array.isArray(reponse) ? reponse : [])) {
+        const c = (typeof CONSEILS !== "undefined") && CONSEILS[i];
+        if (!c) continue;
+        const li = document.createElement("li"); li.textContent = c[langue] + " ";
+        if (/^https:\/\/([a-z0-9-]+\.)*(uottawa\.ca|seuo-uosu\.com)(\/|$)/i.test(c.src)) {
+          const a = document.createElement("a"); a.href = c.src; a.rel = "noopener"; a.target = "_blank"; a.textContent = "→ " + t.source;
+          li.appendChild(a);
+        }
+        ol.appendChild(li);
+      }
+      r.appendChild(ol);
+      fil.appendChild(r);
+      continue;
+    }
     fil.appendChild(bulle("q", question));
     const r = bulle("r", reponse);
     for (const url of liens || []) {
@@ -90,9 +137,57 @@ function afficher(conv) {
       a.textContent = t.source + " → " + url.replace(/^https?:\/\/(www\.)?/, "");
       r.appendChild(a);
     }
+    if (carte && /^https:\/\/www\.google\.com\/maps\//.test(carte)) {  // plan du campus
+      const a = document.createElement("a");
+      a.href = carte; a.rel = "noopener"; a.target = "_blank"; a.className = "carte";
+      a.textContent = t.carte + " →";
+      r.appendChild(a);
+    }
     fil.appendChild(r);
   }
+  if (AVIS_FORM && AVIS_ENTREE_NOTE) fil.appendChild(blocAvis(t));
+  else if (FORMULAIRE_URL) {
+    const avis = document.createElement("section"); avis.className = "avis";
+    avis.innerHTML = "<h2></h2><p></p><a rel='noopener' target='_blank'></a>";
+    avis.querySelector("h2").textContent = t.avisTitre;
+    avis.querySelector("p").textContent = t.avisTexte;
+    const a = avis.querySelector("a"); a.href = FORMULAIRE_URL; a.textContent = t.avisBouton;
+    fil.appendChild(avis);
+  }
   fil.appendChild(bulle("note", t.note));
+}
+
+/* Bloc « Votre avis » : étoiles + commentaire, envoyés au Google Forms (anonyme) */
+function blocAvis(t) {
+  const en = t === TEXTES.en;
+  const s = document.createElement("section"); s.className = "avis";
+  s.innerHTML = "<h2></h2><p></p><div class='etoiles'></div><textarea maxlength='1000'></textarea><button class='envoyer' disabled></button>";
+  s.querySelector("h2").textContent = en ? "How was the kiosk?" : "Comment était la borne ?";
+  s.querySelector("p").textContent = en ? "Rate it and leave a comment (anonymous, optional)." : "Donnez une note et un commentaire (anonyme, facultatif).";
+  const ta = s.querySelector("textarea"); ta.placeholder = en ? "What did you like? What should we improve?" : "Qu'avez-vous aimé ? Que devrions-nous améliorer ?";
+  const bouton = s.querySelector(".envoyer"); bouton.textContent = en ? "Send" : "Envoyer";
+  let note = 0;
+  const et = s.querySelector(".etoiles");
+  for (let i = 1; i <= 5; i++) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "★";
+    b.setAttribute("aria-label", i + (en ? " star" : " étoile") + (i > 1 ? "s" : ""));
+    b.onclick = () => { note = i; et.querySelectorAll("button").forEach((x, k) => x.classList.toggle("on", k < i)); bouton.disabled = false; };
+    et.appendChild(b);
+  }
+  bouton.onclick = async () => {
+    bouton.disabled = true;
+    const donnees = new URLSearchParams();
+    donnees.append(AVIS_ENTREE_NOTE, String(note));
+    if (AVIS_ENTREE_TEXTE && ta.value.trim()) donnees.append(AVIS_ENTREE_TEXTE, ta.value.trim());
+    try {
+      await fetch("https://docs.google.com/forms/d/e/" + AVIS_FORM + "/formResponse", { method: "POST", mode: "no-cors", body: donnees });
+      s.innerHTML = "<p class='merci'></p>";
+      s.querySelector(".merci").textContent = en ? "Thank you for your feedback! 💙" : "Merci pour votre avis ! ❤";
+    } catch (e) {
+      bouton.disabled = false; bouton.textContent = en ? "Retry" : "Réessayer";
+    }
+  };
+  return s;
 }
 
 (async () => {
